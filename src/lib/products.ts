@@ -3,12 +3,13 @@ import {
   getProductRecords,
   toLocalizedProduct,
   type ProductCategory,
-  type ProductRecord
+  type ProductRecord,
 } from "@/lib/productStore";
 
 export type { ProductCategory, ProductRecord };
 
 export type ProductItem = {
+  catalog?: ProductRecord["catalog"];
   slug: string;
   category: ProductCategory;
   image: string;
@@ -29,7 +30,7 @@ export async function getAllProducts(locale: Locale): Promise<ProductItem[]> {
 
 export async function getProductBySlug(
   locale: Locale,
-  slug: string
+  slug: string,
 ): Promise<ProductItem | undefined> {
   const records = await getProductRecords();
   const found = records.find((item) => item.slug === slug);

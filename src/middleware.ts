@@ -37,7 +37,7 @@ export function middleware(request: NextRequest) {
 
   if (
     pathname.startsWith("/_next") ||
-    (pathname.startsWith("/api") && !adminApiPath) ||
+    pathname.startsWith("/api/") ||
     pathname.includes(".")
   ) {
     return NextResponse.next();

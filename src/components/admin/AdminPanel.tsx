@@ -1,5 +1,7 @@
 "use client";
 
+import { CatalogEditor } from "./CatalogEditor";
+import { catalog } from "@/lib/catalog";
 import { useMemo, useState, type FormEvent } from "react";
 
 import type { ProductCategory, ProductRecord } from "@/lib/productStore";
@@ -9,40 +11,30 @@ type AdminPanelProps = {
   locale: Locale;
 };
 
-type FormState = {
-  slug: string;
-  category: ProductCategory;
-  image: string;
-  images: string[];
-  videos: string[];
-  isActive: boolean;
-  zh: {
-    name: string;
-    summary: string;
-    overview: string;
-    fabric: string;
-    sizes: string;
-    colors: string;
-  };
-  en: {
-    name: string;
-    summary: string;
-    overview: string;
-    fabric: string;
-    sizes: string;
-    colors: string;
-  };
-};
-
+type FormState = ProductRecord;
 const initialForm: FormState = {
   slug: "",
   category: "shirts",
-  image: "/images/products/product-placeholder.jpg",
-  images: ["/images/products/product-placeholder.jpg"],
+  image: "",
+  images: [],
   videos: [],
-  isActive: true,
-  zh: { name: "", summary: "", overview: "", fabric: "", sizes: "", colors: "" },
-  en: { name: "", summary: "", overview: "", fabric: "", sizes: "", colors: "" }
+  isActive: false,
+  zh: {
+    name: "",
+    summary: "",
+    overview: "",
+    fabric: "",
+    sizes: "",
+    colors: "",
+  },
+  en: {
+    name: "",
+    summary: "",
+    overview: "",
+    fabric: "",
+    sizes: "",
+    colors: "",
+  },
 };
 
 function toMultiline(items: string[]): string {
@@ -64,14 +56,17 @@ export function AdminPanel({ locale }: AdminPanelProps) {
   const [products, setProducts] = useState<ProductRecord[]>([]);
   const [form, setForm] = useState<FormState>(initialForm);
   const [mode, setMode] = useState<"create" | "edit">("create");
-  const [imagesInput, setImagesInput] = useState(toMultiline(initialForm.images));
+  const [imagesInput, setImagesInput] = useState(
+    toMultiline(initialForm.images),
+  );
   const [videosInput, setVideosInput] = useState("");
 
   const t = useMemo(
     () =>
       locale === "zh"
         ? {
-            loginTip: "输入后台密码后可查看、新增、编辑、上下架产品，并支持多图/视频",
+            loginTip:
+              "输入后台密码后可查看、新增、编辑、上下架产品，并支持多图/视频",
             password: "后台密码",
             login: "进入后台",
             current: "当前产品",
@@ -99,10 +94,11 @@ export function AdminPanel({ locale }: AdminPanelProps) {
             fieldOverview: "产品介绍",
             fieldFabric: "面料成分",
             fieldSizes: "尺码",
-            fieldColors: "颜色"
+            fieldColors: "颜色",
           }
         : {
-            loginTip: "Enter admin password to create/edit/publish products with multiple images and videos",
+            loginTip:
+              "Enter admin password to create/edit/publish products with multiple images and videos",
             password: "Admin Password",
             login: "Enter",
             current: "Current Products",
@@ -130,14 +126,14 @@ export function AdminPanel({ locale }: AdminPanelProps) {
             fieldOverview: "Overview",
             fieldFabric: "Fabric",
             fieldSizes: "Sizes",
-            fieldColors: "Colors"
+            fieldColors: "Colors",
           },
-    [locale]
+    [locale],
   );
 
   async function fetchProducts(pwd: string) {
     const response = await fetch("/api/admin/products", {
-      headers: { "x-admin-password": pwd }
+      headers: { "x-admin-password": pwd },
     });
 
     if (!response.ok) {
@@ -158,19 +154,27 @@ export function AdminPanel({ locale }: AdminPanelProps) {
       setAuthed(true);
       setMessage(locale === "zh" ? "登录成功" : "Logged in");
     } catch {
-      setMessage(locale === "zh" ? "密码错误或未配置ADMIN_PASSWORD" : "Invalid password or missing ADMIN_PASSWORD");
+      setMessage(
+        locale === "zh"
+          ? "密码错误或未配置ADMIN_PASSWORD"
+          : "Invalid password or missing ADMIN_PASSWORD",
+      );
     } finally {
       setLoading(false);
     }
   }
 
-  function updateLocaleField(lang: "zh" | "en", key: keyof FormState["zh"], value: string) {
+  function updateLocaleField(
+    lang: "zh" | "en",
+    key: keyof FormState["zh"],
+    value: string,
+  ) {
     setForm((prev) => ({
       ...prev,
       [lang]: {
         ...prev[lang],
-        [key]: value
-      }
+        [key]: value,
+      },
     }));
   }
 
@@ -182,9 +186,9 @@ export function AdminPanel({ locale }: AdminPanelProps) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-admin-password": password
+        "x-admin-password": password,
       },
-      body: JSON.stringify({ zh: form.zh })
+      body: JSON.stringify({ zh: form.zh }),
     });
 
     const data = (await response.json()) as {
@@ -196,7 +200,12 @@ export function AdminPanel({ locale }: AdminPanelProps) {
 
     if (response.ok && data.en) {
       setForm((prev) => ({ ...prev, en: data.en as FormState["en"] }));
-      setMessage(data.warning ?? (locale === "zh" ? "已自动翻译，可手动修改。" : "Translated. You can edit manually."));
+      setMessage(
+        data.warning ??
+          (locale === "zh"
+            ? "已自动翻译，可手动修改。"
+            : "Translated. You can edit manually."),
+      );
       setLoading(false);
       return;
     }
@@ -205,13 +214,64 @@ export function AdminPanel({ locale }: AdminPanelProps) {
       setForm((prev) => ({ ...prev, en: data.fallback as FormState["en"] }));
     }
 
-    setMessage(data.error ?? (locale === "zh" ? "翻译失败" : "Translation failed"));
+    setMessage(
+      data.error ?? (locale === "zh" ? "翻译失败" : "Translation failed"),
+    );
     setLoading(false);
   }
 
-  function startEdit(item: ProductRecord) {
-    setMode("edit");
+  const [queue, setQueue] = useState<ProductRecord[]>([]);
+  async function importFiles(files: File[]) {
+    setLoading(true);
+    try {
+      const { readCatalog } = await import("@/lib/importCatalog");
+      const rows = (await Promise.all(files.map(readCatalog))).flat();
+      if (!rows.length) throw Error("Excel 无数据");
+      setQueue(rows);
+      setMessage("文件已读取，点击「载入」预览，或批量保存为草稿");
+    } catch (e) {
+      setMessage(String(e));
+    } finally {
+      setLoading(false);
+    }
+  }
+  async function saveBatch() {
+    setLoading(true);
+    const failed: ProductRecord[] = [];
+    const errors: string[] = [];
+    for (const row of queue) {
+      try {
+        const res = await fetch("/api/admin/products", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-admin-password": password,
+          },
+          body: JSON.stringify({ ...row, isActive: false }),
+        });
+        if (!res.ok) throw Error((await res.json()).error);
+      } catch (e) {
+        failed.push(row);
+        errors.push(row.slug + " " + String(e));
+      }
+    }
+    setMessage(
+      "保存草稿 " +
+        (queue.length - failed.length) +
+        " 款 " +
+        errors.join(" / "),
+    );
+    setQueue(failed);
+    try {
+      await fetchProducts(password);
+    } finally {
+      setLoading(false);
+    }
+  }
+  function startEdit(item: ProductRecord, create = false) {
+    setMode(create ? "create" : "edit");
     setForm({
+      catalog: catalog(item.catalog),
       slug: item.slug,
       category: item.category,
       image: item.image,
@@ -219,9 +279,15 @@ export function AdminPanel({ locale }: AdminPanelProps) {
       videos: item.videos ?? [],
       isActive: item.isActive,
       zh: { ...item.zh },
-      en: { ...item.en }
+      en: { ...item.en },
     });
-    setImagesInput(toMultiline(item.images?.length ? item.images : [item.image]));
+    setImagesInput(
+      toMultiline(
+        (item.images?.length ? item.images : [item.image]).filter(
+          (x) => x && !x.includes("product-placeholder"),
+        ),
+      ),
+    );
     setVideosInput(toMultiline(item.videos ?? []));
     setMessage("");
   }
@@ -245,7 +311,7 @@ export function AdminPanel({ locale }: AdminPanelProps) {
       ...form,
       images: parsedImages,
       videos: parsedVideos,
-      image: form.image.trim() || parsedImages[0] || "/images/products/product-placeholder.jpg"
+      image: parsedImages[0] || "/images/products/product-placeholder.jpg",
     };
 
     const method = mode === "create" ? "POST" : "PUT";
@@ -253,12 +319,14 @@ export function AdminPanel({ locale }: AdminPanelProps) {
       method,
       headers: {
         "Content-Type": "application/json",
-        "x-admin-password": password
+        "x-admin-password": password,
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
     });
 
-    const data = (await response.json()) as { error?: string };
+    const data = (await response
+      .json()
+      .catch(() => ({ error: "保存失败" }))) as { error?: string };
 
     if (!response.ok) {
       setMessage(data.error ?? "Failed");
@@ -283,13 +351,13 @@ export function AdminPanel({ locale }: AdminPanelProps) {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
-        "x-admin-password": password
+        "x-admin-password": password,
       },
-      body: JSON.stringify({ slug: item.slug, isActive })
+      body: JSON.stringify({ slug: item.slug, isActive }),
     });
 
     if (!response.ok) {
-      setMessage(locale === "zh" ? "状态更新失败" : "Failed to update status");
+      setMessage((await response.json()).error || "状态更新失败");
       setLoading(false);
       return;
     }
@@ -305,13 +373,16 @@ export function AdminPanel({ locale }: AdminPanelProps) {
     { key: "overview", label: t.fieldOverview },
     { key: "fabric", label: t.fieldFabric },
     { key: "sizes", label: t.fieldSizes },
-    { key: "colors", label: t.fieldColors }
+    { key: "colors", label: t.fieldColors },
   ];
 
   return (
     <div className="space-y-6">
       {!authed ? (
-        <form onSubmit={onLogin} className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <form
+          onSubmit={onLogin}
+          className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+        >
           <p className="mb-3 text-sm text-slate-600">{t.loginTip}</p>
           <label className="block text-sm font-medium text-ink">
             {t.password}
@@ -322,10 +393,15 @@ export function AdminPanel({ locale }: AdminPanelProps) {
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
             />
           </label>
-          <button className="mt-4 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-white" disabled={loading}>
+          <button
+            className="mt-4 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-white"
+            disabled={loading}
+          >
             {loading ? "..." : t.login}
           </button>
-          {message ? <p className="mt-3 text-sm text-primary">{message}</p> : null}
+          {message ? (
+            <p className="mt-3 text-sm text-primary">{message}</p>
+          ) : null}
         </form>
       ) : (
         <>
@@ -336,18 +412,22 @@ export function AdminPanel({ locale }: AdminPanelProps) {
                 <li key={item.slug} className="rounded-lg bg-soft px-3 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <span>
-                      {item.slug} · {item.category} · {item.zh.name} / {item.en.name}
+                      {item.catalog?.sku} · {item.slug} · {item.category} ·{" "}
+                      {item.zh.name} / {item.en.name}
                     </span>
                     <div className="flex items-center gap-2">
                       <span
                         className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                          item.isActive ? "bg-green-100 text-green-700" : "bg-slate-200 text-slate-700"
+                          item.isActive
+                            ? "bg-green-100 text-green-700"
+                            : "bg-slate-200 text-slate-700"
                         }`}
                       >
                         {item.isActive ? t.onShelf : t.offShelf}
                       </span>
                       <button
                         type="button"
+                        disabled={loading}
                         onClick={() => startEdit(item)}
                         className="rounded-full border border-primary px-3 py-1 text-xs font-semibold text-primary"
                       >
@@ -355,6 +435,25 @@ export function AdminPanel({ locale }: AdminPanelProps) {
                       </button>
                       <button
                         type="button"
+                        className="catalog-action"
+                        disabled={loading}
+                        onClick={() =>
+                          startEdit(
+                            {
+                              ...item,
+                              slug: "",
+                              isActive: false,
+                              catalog: { ...catalog(item.catalog), sku: "" },
+                            },
+                            true,
+                          )
+                        }
+                      >
+                        复制
+                      </button>
+                      <button
+                        type="button"
+                        disabled={loading}
                         onClick={() => toggleShelf(item, !item.isActive)}
                         className="rounded-full border border-ink px-3 py-1 text-xs font-semibold text-ink"
                       >
@@ -367,7 +466,46 @@ export function AdminPanel({ locale }: AdminPanelProps) {
             </ul>
           </section>
 
-          <form onSubmit={onSubmit} className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <section className="catalog rounded-xl border bg-white p-5">
+            <b>Excel 导入 · 仅新增草稿</b>
+            <p>
+              选择单款上架资料或 Products
+              批量表。载入会替换当前未保存的表单。请核对图片、款号及双语内容。
+            </p>
+            <input
+              type="file"
+              disabled={loading}
+              accept=".xlsx"
+              multiple
+              onChange={(e) => {
+                void importFiles(Array.from(e.target.files || []));
+                e.target.value = "";
+              }}
+            />
+            {queue.map((r, i) => (
+              <div key={i}>
+                {r.catalog?.sku} · {r.en.name}
+                <button disabled={loading} onClick={() => startEdit(r, true)}>
+                  载入
+                </button>
+              </div>
+            ))}
+            {queue.length > 0 && (
+              <button disabled={loading} onClick={saveBatch}>
+                批量保存为草稿
+              </button>
+            )}
+            <p role="status">{message}</p>
+          </section>
+          <form
+            onSubmit={(e) =>
+              onSubmit(e).catch(() => {
+                setLoading(false);
+                setMessage("保存结果未知，请刷新核对");
+              })
+            }
+            className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold text-ink">
                 {mode === "create" ? t.add : t.edit}
@@ -400,7 +538,9 @@ export function AdminPanel({ locale }: AdminPanelProps) {
                   required={mode === "edit"}
                   disabled={mode === "edit"}
                   value={form.slug}
-                  onChange={(event) => setForm((prev) => ({ ...prev, slug: event.target.value }))}
+                  onChange={(event) =>
+                    setForm((prev) => ({ ...prev, slug: event.target.value }))
+                  }
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 disabled:bg-slate-100"
                 />
               </label>
@@ -409,7 +549,11 @@ export function AdminPanel({ locale }: AdminPanelProps) {
                 <select
                   value={form.category}
                   onChange={(event) =>
-                    setForm((prev) => ({ ...prev, category: event.target.value as ProductCategory }))
+                    setForm((prev) => ({
+                      ...prev,
+                      category: event.target.value as ProductCategory,
+                      catalog: { ...catalog(prev.catalog), sub: "" },
+                    }))
                   }
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
                 >
@@ -423,30 +567,43 @@ export function AdminPanel({ locale }: AdminPanelProps) {
                 <select
                   value={form.isActive ? "active" : "inactive"}
                   onChange={(event) =>
-                    setForm((prev) => ({ ...prev, isActive: event.target.value === "active" }))
+                    setForm((prev) => ({
+                      ...prev,
+                      isActive: event.target.value === "active",
+                    }))
                   }
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
                 >
                   <option value="active">{t.onShelf}</option>
-                  <option value="inactive">{t.offShelf}</option>
+                  <option value="inactive">{t.offShelf} / Draft</option>
                 </select>
               </label>
             </div>
 
-            <label className="mt-4 block text-sm font-medium text-ink">
-              {t.image}
-              <input
-                value={form.image}
-                onChange={(event) => setForm((prev) => ({ ...prev, image: event.target.value }))}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+            <fieldset disabled={loading}>
+              <CatalogEditor
+                key={mode + form.slug}
+                password={password}
+                busy={setLoading}
+                record={{
+                  ...form,
+                  images: parseMultiline(imagesInput),
+                  videos: parseMultiline(videosInput),
+                }}
+                change={(catalog, urls) => {
+                  setImagesInput(toMultiline(urls));
+                  setForm((old) => ({ ...old, catalog, image: urls[0] || "" }));
+                }}
               />
-            </label>
-
+            </fieldset>
             <label className="mt-4 block text-sm font-medium text-ink">
               {t.images}
               <textarea
                 value={imagesInput}
-                onChange={(event) => setImagesInput(event.target.value)}
+                onChange={(event) => {
+                  setImagesInput(event.target.value);
+                  setForm({ ...form, image: "" });
+                }}
                 rows={5}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
               />
@@ -464,15 +621,22 @@ export function AdminPanel({ locale }: AdminPanelProps) {
 
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
               <div>
-                <h3 className="mb-3 text-sm font-semibold text-ink">{t.zhBlock}</h3>
+                <h3 className="mb-3 text-sm font-semibold text-ink">
+                  {t.zhBlock}
+                </h3>
                 <div className="space-y-3">
                   {fields.map((field) => (
-                    <label key={`zh-${field.key}`} className="block text-sm font-medium text-ink">
+                    <label
+                      key={`zh-${field.key}`}
+                      className="block text-sm font-medium text-ink"
+                    >
                       {field.label}
-                      <input
-                        required
+                      <textarea
+                        rows={field.key === "overview" ? 6 : 2}
                         value={form.zh[field.key]}
-                        onChange={(event) => updateLocaleField("zh", field.key, event.target.value)}
+                        onChange={(event) =>
+                          updateLocaleField("zh", field.key, event.target.value)
+                        }
                         className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
                       />
                     </label>
@@ -481,15 +645,22 @@ export function AdminPanel({ locale }: AdminPanelProps) {
               </div>
 
               <div>
-                <h3 className="mb-3 text-sm font-semibold text-ink">{t.enBlock}</h3>
+                <h3 className="mb-3 text-sm font-semibold text-ink">
+                  {t.enBlock}
+                </h3>
                 <div className="space-y-3">
                   {fields.map((field) => (
-                    <label key={`en-${field.key}`} className="block text-sm font-medium text-ink">
+                    <label
+                      key={`en-${field.key}`}
+                      className="block text-sm font-medium text-ink"
+                    >
                       {field.label}
-                      <input
-                        required
+                      <textarea
+                        rows={field.key === "overview" ? 6 : 2}
                         value={form.en[field.key]}
-                        onChange={(event) => updateLocaleField("en", field.key, event.target.value)}
+                        onChange={(event) =>
+                          updateLocaleField("en", field.key, event.target.value)
+                        }
                         className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
                       />
                     </label>
@@ -498,10 +669,19 @@ export function AdminPanel({ locale }: AdminPanelProps) {
               </div>
             </div>
 
-            <button disabled={loading} className="mt-6 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-white">
-              {loading ? "..." : mode === "create" ? t.submitCreate : t.submitEdit}
+            <button
+              disabled={loading}
+              className="mt-6 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-white"
+            >
+              {loading
+                ? "..."
+                : mode === "create"
+                  ? t.submitCreate
+                  : t.submitEdit}
             </button>
-            {message ? <p className="mt-3 text-sm text-primary">{message}</p> : null}
+            {message ? (
+              <p className="mt-3 text-sm text-primary">{message}</p>
+            ) : null}
           </form>
         </>
       )}

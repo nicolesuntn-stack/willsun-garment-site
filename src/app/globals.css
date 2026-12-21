@@ -11,3 +11,7 @@ body {
   background: radial-gradient(circle at top right, #eef7ff 0%, #ffffff 42%);
   color: #1f2937;
 }
+
+.catalog :is(input,select,textarea) {display:block;width:100%;border:1px solid #cbd5e1;border-radius:6px;padding:.5rem;background:white;margin:.3rem 0}
+.catalog button,.catalog-action {padding:.4rem .7rem;background:#155e61;color:white;border-radius:6px;margin:.2rem;font-size:.8rem}
+.catalog button[aria-pressed]{background:white}

@@ -27,6 +27,7 @@ export function ProductFilters({ options }: ProductFiltersProps) {
       next.set("category", value);
     }
 
+    next.delete("sub");
     const query = next.toString();
     router.replace(query ? `${pathname}?${query}` : pathname);
   }

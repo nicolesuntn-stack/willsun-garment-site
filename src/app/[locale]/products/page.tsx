@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -9,7 +10,7 @@ import { buildPageMetadata } from "@/lib/seo";
 
 type ProductsPageProps = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ category?: string }>;
+  searchParams: Promise<{ category?: string; sub?: string }>;
 };
 
 export const runtime = "edge";
@@ -17,7 +18,9 @@ export const dynamic = "force-dynamic";
 
 const allowedCategories: ProductCategory[] = ["shirts", "pants", "outerwear"];
 
-export async function generateMetadata({ params }: ProductsPageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: ProductsPageProps): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) {
     return {};
@@ -32,13 +35,16 @@ export async function generateMetadata({ params }: ProductsPageProps): Promise<M
       locale === "zh"
         ? "按品类浏览服装并快速发起询盘。"
         : "Browse woven clothing categories and start your inquiry.",
-    canonicalPath: `/${locale}/products`
+    canonicalPath: `/${locale}/products`,
   });
 }
 
-export default async function ProductsPage({ params, searchParams }: ProductsPageProps) {
+export default async function ProductsPage({
+  params,
+  searchParams,
+}: ProductsPageProps) {
   const { locale } = await params;
-  const { category } = await searchParams;
+  const { category, sub } = await searchParams;
 
   if (!isLocale(locale)) {
     notFound();
@@ -72,21 +78,40 @@ export default async function ProductsPage({ params, searchParams }: ProductsPag
             { value: "all", label: locale === "zh" ? "全部" : "All" },
             { value: "shirts", label: locale === "zh" ? "衬衫" : "Shirts" },
             { value: "pants", label: locale === "zh" ? "裤装" : "Pants" },
-            { value: "outerwear", label: locale === "zh" ? "外套" : "Outerwear" }
+            {
+              value: "outerwear",
+              label: locale === "zh" ? "外套" : "Outerwear",
+            },
           ]}
         />
       </div>
 
+      <div className="my-4 flex flex-wrap gap-3 text-sm">
+        {[...new Set(filtered.map((p) => p.catalog?.sub).filter(Boolean))].map(
+          (g) => (
+            <Link
+              key={g}
+              className="rounded-full border px-3 py-2 aria-current:bg-slate-200"
+              aria-current={sub === g ? "page" : undefined}
+              href={`/${locale}/products?category=${activeCategory}${g === sub ? "" : "&sub=" + encodeURIComponent(g!)}`}
+            >
+              {g} {sub === g ? "×" : ""}
+            </Link>
+          ),
+        )}
+      </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {filtered.map((product) => (
-          <ProductCard
-            key={product.slug}
-            locale={locale}
-            product={product}
-            viewLabel={locale === "zh" ? "查看详情" : "View Details"}
-            quickInquiryLabel={locale === "zh" ? "快速询价" : "Quick Inquiry"}
-          />
-        ))}
+        {filtered
+          .filter((p) => !sub || p.catalog?.sub === sub)
+          .map((product) => (
+            <ProductCard
+              key={product.slug}
+              locale={locale}
+              product={product}
+              viewLabel={locale === "zh" ? "查看详情" : "View Details"}
+              quickInquiryLabel={locale === "zh" ? "快速询价" : "Quick Inquiry"}
+            />
+          ))}
       </div>
     </div>
   );

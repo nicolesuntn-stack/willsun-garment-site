@@ -1,3 +1,5 @@
+import { bindings } from "@/lib/bindings";
+import { catalog, issue } from "@/lib/catalog";
 import { NextResponse } from "next/server";
 
 import {
@@ -7,7 +9,7 @@ import {
   updateProductRecord,
   type LocalizedProductFields,
   type ProductCategory,
-  type ProductRecord
+  type ProductRecord,
 } from "@/lib/productStore";
 
 export const runtime = "edge";
@@ -31,7 +33,7 @@ function validateFields(value: unknown): value is LocalizedProductFields {
 
   const payload = value as Record<string, unknown>;
   return ["name", "summary", "overview", "fabric", "sizes", "colors"].every(
-    (key) => typeof payload[key] === "string" && payload[key].trim().length > 0
+    (key) => typeof payload[key] === "string",
   );
 }
 
@@ -69,6 +71,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  if (!bindings()?.DB)
+    return NextResponse.json({ error: "D1 未绑定，未保存" }, { status: 503 });
   const body = (await request.json()) as Partial<ProductRecord>;
 
   if (!body.category || !allowedCategories.includes(body.category)) {
@@ -76,7 +80,10 @@ export async function POST(request: Request) {
   }
 
   if (!validateFields(body.en) || !validateFields(body.zh)) {
-    return NextResponse.json({ error: "Invalid localized fields" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid localized fields" },
+      { status: 400 },
+    );
   }
 
   const slugBase = body.slug?.trim() || normalizeSlug(body.en.name);
@@ -98,7 +105,8 @@ export async function POST(request: Request) {
     videos: normalizeMediaArray(body.videos),
     en: body.en,
     zh: body.zh,
-    isActive: body.isActive ?? true
+    catalog: catalog(body.catalog),
+    isActive: body.isActive === true,
   };
 
   if (!next.images.length) {
@@ -106,7 +114,23 @@ export async function POST(request: Request) {
   }
   next.image = next.images[0];
 
-  await createProductRecord(next);
+  const error = issue(next);
+  if (error) return NextResponse.json({ error }, { status: 400 });
+  if (
+    next.catalog?.sku &&
+    items.some(
+      (x) => x.catalog?.sku.toUpperCase() === next.catalog?.sku.toUpperCase(),
+    )
+  )
+    return NextResponse.json({ error: "款号已存在" }, { status: 409 });
+  try {
+    await createProductRecord(next);
+  } catch {
+    return NextResponse.json(
+      { error: "保存失败，请检查款号及数据库迁移" },
+      { status: 409 },
+    );
+  }
 
   return NextResponse.json({ ok: true, item: next });
 }
@@ -116,6 +140,8 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  if (!bindings()?.DB)
+    return NextResponse.json({ error: "D1 未绑定，未保存" }, { status: 503 });
   const body = (await request.json()) as Partial<ProductRecord>;
 
   if (!body.slug?.trim()) {
@@ -127,7 +153,10 @@ export async function PUT(request: Request) {
   }
 
   if (!validateFields(body.en) || !validateFields(body.zh)) {
-    return NextResponse.json({ error: "Invalid localized fields" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid localized fields" },
+      { status: 400 },
+    );
   }
 
   const next: ProductRecord = {
@@ -138,7 +167,8 @@ export async function PUT(request: Request) {
     videos: normalizeMediaArray(body.videos),
     en: body.en,
     zh: body.zh,
-    isActive: body.isActive ?? true
+    catalog: catalog(body.catalog),
+    isActive: body.isActive === true,
   };
 
   if (!next.images.length) {
@@ -146,7 +176,17 @@ export async function PUT(request: Request) {
   }
   next.image = next.images[0];
 
-  const updated = await updateProductRecord(next);
+  const error = issue(next);
+  if (error) return NextResponse.json({ error }, { status: 400 });
+  let updated;
+  try {
+    updated = await updateProductRecord(next);
+  } catch {
+    return NextResponse.json(
+      { error: "保存失败，请检查款号及数据库迁移" },
+      { status: 409 },
+    );
+  }
   if (!updated) {
     return NextResponse.json({ error: "Product not found" }, { status: 404 });
   }
@@ -159,6 +199,8 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  if (!bindings()?.DB)
+    return NextResponse.json({ error: "D1 未绑定，未保存" }, { status: 503 });
   const body = (await request.json()) as {
     slug?: string;
     isActive?: boolean;
@@ -168,6 +210,15 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
   }
 
+  if (body.isActive) {
+    const item = (await getProductRecords({ includeInactive: true })).find(
+      (x) => x.slug === body.slug,
+    );
+    if (item) {
+      const error = issue({ ...item, isActive: true });
+      if (error) return NextResponse.json({ error }, { status: 400 });
+    }
+  }
   const updated = await setProductActive(body.slug.trim(), body.isActive);
   if (!updated) {
     return NextResponse.json({ error: "Product not found" }, { status: 404 });
