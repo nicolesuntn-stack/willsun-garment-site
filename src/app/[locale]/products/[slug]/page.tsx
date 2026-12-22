@@ -71,7 +71,7 @@ export default async function ProductDetailPage({
 
       <div className="mt-6 space-y-6">
         <Showcase product={product} locale={locale} />
-        <aside className="rounded-2xl border border-slate-200 bg-white p-6">
+        <aside id="inquiry" className="rounded-2xl border border-slate-200 bg-white p-6">
           <h2 className="text-xl font-semibold text-ink">
             {locale === "zh" ? "询价此产品" : "Inquire About This Product"}
           </h2>
@@ -81,7 +81,7 @@ export default async function ProductDetailPage({
               : "Share your sourcing requirements and we will reply with quotation and sampling suggestions."}
           </p>
           <div className="mt-4">
-            <div className="mb-4 flex gap-3">
+            <div className="mb-4 flex flex-wrap gap-3">
               {(locale === "zh"
                 ? ["获取报价", "申请样衣"]
                 : ["Request a Quote", "Request a Sample"]

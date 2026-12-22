@@ -62,12 +62,11 @@ export function issue(p: ProductRecord) {
   if (![...p.images, ...p.videos].every(validURL)) return "媒体地址无效";
   if (!p.en.name.trim() && !p.zh.name.trim()) return "请至少填写一个产品名称";
   if (p.isActive) {
-    if (
-      [p.zh, p.en].some(
-        (x) => !x.name.trim() || !x.summary.trim() || !x.overview.trim(),
-      )
-    )
-      return "上架需补齐中英文名称、简介和产品介绍";
+    const missing = (["zh", "en"] as const).flatMap(lang =>
+      (["name","summary","overview"] as const).filter(key => !p[lang][key].trim())
+        .map(key => (lang === "zh" ? "中文" : "英文") + ({name:"名称",summary:"简介",overview:"产品介绍"})[key])
+    );
+    if (missing.length) return "上架需补齐 " + missing.join("、");
     if (
       !p.images.length ||
       p.images.some((x) => x.includes("product-placeholder"))

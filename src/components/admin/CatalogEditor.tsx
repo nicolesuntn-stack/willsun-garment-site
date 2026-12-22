@@ -104,7 +104,7 @@ export function CatalogEditor({ record, password, change, busy }: Props) {
             void add(Array.from(e.dataTransfer.files));
         }}
       >
-        批量上传图片 · JPG / PNG / WebP · 首张为主图 · 按 01–10 编号匹配英文 ALT
+        图片链接可直接粘贴至下方图片URL，无需 R2。批量上传图片需绑定 R2 · JPG / PNG / WebP · 首张为主图 · 按 01–10 编号匹配英文 ALT
         <input
           type="file"
           multiple
@@ -139,7 +139,7 @@ export function CatalogEditor({ record, password, change, busy }: Props) {
             <input
               aria-label={"ALT " + (i + 1)}
               placeholder="English ALT"
-              value={c.alt[u] || ""}
+              value={c.alt[u] ?? c.captions[i] ?? ""}
               onChange={(e) =>
                 update({ alt: { ...c.alt, [u]: e.target.value } })
               }

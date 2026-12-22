@@ -18,11 +18,11 @@ export function ProductCard({
   quickInquiryLabel,
 }: ProductCardProps) {
   return (
-    <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <article className="flex min-w-0 flex-col bg-white [overflow-wrap:anywhere]">
       <Link href={`/${locale}/products/${product.slug}`}>
         {product.image && !product.image.includes("product-placeholder") ? (
           <img
-            className="mb-4 aspect-[4/5] w-full rounded-lg object-contain"
+            className="mb-4 aspect-[3/4] w-full rounded-lg object-contain"
             src={product.image}
             alt={
               (locale === "en" && product.catalog?.alt[product.image]) ||
@@ -31,12 +31,13 @@ export function ProductCard({
             loading="lazy"
           />
         ) : (
-          <div className="mb-4 h-40 rounded-lg bg-soft" />
+          <div className="mb-4 aspect-[3/4] rounded-lg bg-soft" />
         )}
       </Link>
-      <h3 className="text-lg font-semibold text-ink">{product.name}</h3>
-      <p className="mt-2 text-sm text-slate-600">{product.summary}</p>
-      <div className="mt-4 flex flex-wrap gap-2">
+      {product.catalog?.sku && <p className="mb-1 text-xs tracking-wider text-primary">{product.catalog.sku}</p>}
+      <h3 className="line-clamp-2 text-sm sm:text-lg font-semibold text-ink">{product.name}</h3>
+      <p className="mb-4 mt-2 line-clamp-2 text-sm text-slate-600">{product.summary}</p>
+      <div className="mt-auto flex flex-wrap gap-2 [&>*]:grow [&>*]:text-center [&>*]:min-h-11">
         <Link
           href={`/${locale}/products/${product.slug}`}
           className="rounded-full border border-primary px-4 py-2 text-xs font-semibold text-primary"
@@ -44,8 +45,8 @@ export function ProductCard({
           {viewLabel}
         </Link>
         <Link
-          href={`/${locale}/contact`}
-          className="rounded-full bg-accent px-4 py-2 text-xs font-semibold text-white"
+          href={`/${locale}/products/${product.slug}#inquiry`}
+          className="rounded-full bg-primary px-4 py-2 text-xs font-semibold text-white"
         >
           {quickInquiryLabel}
         </Link>

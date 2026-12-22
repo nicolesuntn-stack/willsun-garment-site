@@ -82,8 +82,8 @@ export function AdminPanel({ locale }: AdminPanelProps) {
             videos: "视频URL（每行一条，可为空）",
             autoTranslate: "中文自动翻译英文",
             status: "状态",
-            onShelf: "上架",
-            offShelf: "下架",
+            onShelf: "已上架",
+            offShelf: "已下架",
             setOn: "设为上架",
             setOff: "设为下架",
             editBtn: "编辑",
@@ -133,6 +133,7 @@ export function AdminPanel({ locale }: AdminPanelProps) {
 
   async function fetchProducts(pwd: string) {
     const response = await fetch("/api/admin/products", {
+      cache: "no-store",
       headers: { "x-admin-password": pwd },
     });
 
@@ -142,6 +143,7 @@ export function AdminPanel({ locale }: AdminPanelProps) {
 
     const data = (await response.json()) as { items: ProductRecord[] };
     setProducts(data.items);
+    return data.items;
   }
 
   async function onLogin(event: FormEvent<HTMLFormElement>) {
@@ -222,6 +224,7 @@ export function AdminPanel({ locale }: AdminPanelProps) {
 
   const [queue, setQueue] = useState<ProductRecord[]>([]);
   async function importFiles(files: File[]) {
+    setQueue([]);
     setLoading(true);
     try {
       const { readCatalog } = await import("@/lib/importCatalog");
@@ -335,36 +338,50 @@ export function AdminPanel({ locale }: AdminPanelProps) {
     }
 
     await fetchProducts(password);
-    setForm(initialForm);
-    setImagesInput(toMultiline(initialForm.images));
-    setVideosInput("");
-    setMode("create");
+    if (mode === "create") {
+      cancelEdit();
+    }
     setMessage(locale === "zh" ? "保存成功" : "Saved");
     setLoading(false);
   }
 
   async function toggleShelf(item: ProductRecord, isActive: boolean) {
+    const editing = mode === "edit" && form.slug === item.slug;
+    const images = parseMultiline(imagesInput);
+    const draft = {
+      ...form, images, image: images[0] || "/images/products/product-placeholder.jpg",
+      videos: parseMultiline(videosInput), isActive,
+    };
+    const changed = editing && (
+      JSON.stringify([draft.zh,draft.en,draft.catalog,draft.category,images,draft.videos]) !==
+      JSON.stringify([item.zh,item.en,item.catalog,item.category,item.images,item.videos])
+    );
+    const action = isActive ? t.setOn : t.setOff;
+    const label = item.catalog?.sku || item.slug;
+    if (changed && !window.confirm(label + " · " + (locale === "zh"
+      ? "同时保存当前编辑内容并" : "Save current edits and ") + action + "?")) return;
     setLoading(true);
-    setMessage("");
-
-    const response = await fetch("/api/admin/products", {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        "x-admin-password": password,
-      },
-      body: JSON.stringify({ slug: item.slug, isActive }),
-    });
-
-    if (!response.ok) {
-      setMessage((await response.json()).error || "状态更新失败");
+    setMessage(label + " · " + action + "…");
+    try {
+      const response = await fetch("/api/admin/products", {
+        method: changed ? "PUT" : "PATCH",
+        headers: {"Content-Type": "application/json", "x-admin-password": password},
+        body: JSON.stringify(changed ? draft : {slug: item.slug, isActive}),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw Error(data?.error || "状态更新失败 " + response.status);
+      }
+      const latest = (await fetchProducts(password)).find(p => p.slug === item.slug);
+      if (!latest || latest.isActive !== isActive)
+        throw Error("未确认状态变更，请刷新核对");
+      if (editing) setForm(prev => prev.slug === item.slug ? {...prev, isActive} : prev);
+      setMessage(label + " · " + (isActive ? t.onShelf : t.offShelf) + " ✓");
+    } catch (error) {
+      setMessage(label + " · " + String(error));
+    } finally {
       setLoading(false);
-      return;
     }
-
-    await fetchProducts(password);
-    setMessage(locale === "zh" ? "状态已更新" : "Status updated");
-    setLoading(false);
   }
 
   const fields: Array<{ key: keyof FormState["zh"]; label: string }> = [
@@ -407,15 +424,16 @@ export function AdminPanel({ locale }: AdminPanelProps) {
         <>
           <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="text-lg font-semibold text-ink">{t.current}</h2>
+            {message && <p role="status" className="my-3 rounded-lg bg-amber-50 p-3 font-medium text-ink">{message}</p>}
             <ul className="mt-3 space-y-2 text-sm text-slate-700">
               {products.map((item) => (
-                <li key={item.slug} className="rounded-lg bg-soft px-3 py-3">
+                <li key={item.slug} className="rounded-lg bg-soft [overflow-wrap:anywhere] px-3 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <span>
                       {item.catalog?.sku} · {item.slug} · {item.category} ·{" "}
                       {item.zh.name} / {item.en.name}
                     </span>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                           item.isActive
@@ -472,6 +490,11 @@ export function AdminPanel({ locale }: AdminPanelProps) {
               选择单款上架资料或 Products
               批量表。载入会替换当前未保存的表单。请核对图片、款号及双语内容。
             </p>
+            <details className="my-2 text-sm">
+              <summary className="cursor-pointer text-primary">V2.1 双语 Excel 填写说明</summary>
+              <p>单款表保留原有英文列。英文上架文案、SEO资料、定制与询盘的 D 列表头填「中文内容」，中英文参数的 E 列填中文值，图片ALT 的 E 列填图片链接。内部备注留在参数表 D 列。</p>
+              <p>Products 批量表支持 zh_name、zh_summary、zh_overview、zh_fabric、zh_sizes、zh_colors、zhFeatures、zhService、zhTitle、zhMeta 和对应 en 字段。specs 每行填写 中文名|中文值|英文名|英文值。images 与 alt 按行对应。</p>
+            </details>
             <input
               type="file"
               disabled={loading}
@@ -495,7 +518,7 @@ export function AdminPanel({ locale }: AdminPanelProps) {
                 批量保存为草稿
               </button>
             )}
-            <p role="status">{message}</p>
+            
           </section>
           <form
             onSubmit={(e) =>
@@ -508,7 +531,7 @@ export function AdminPanel({ locale }: AdminPanelProps) {
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold text-ink">
-                {mode === "create" ? t.add : t.edit}
+                {mode === "create" ? t.add + " · 独立表单" : t.edit + " · " + (form.catalog?.sku || form.slug)}
               </h2>
               <div className="flex gap-2">
                 <button
@@ -565,6 +588,7 @@ export function AdminPanel({ locale }: AdminPanelProps) {
               <label className="text-sm font-medium text-ink">
                 {t.status}
                 <select
+                  disabled={loading}
                   value={form.isActive ? "active" : "inactive"}
                   onChange={(event) =>
                     setForm((prev) => ({

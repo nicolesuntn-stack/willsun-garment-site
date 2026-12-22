@@ -63,7 +63,7 @@ export async function GET(request: Request) {
   }
 
   const items = await getProductRecords({ includeInactive: true });
-  return NextResponse.json({ items });
+  return NextResponse.json({ items }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(request: Request) {
@@ -212,7 +212,7 @@ export async function PATCH(request: Request) {
 
   if (body.isActive) {
     const item = (await getProductRecords({ includeInactive: true })).find(
-      (x) => x.slug === body.slug,
+      (x) => x.slug === body.slug?.trim(),
     );
     if (item) {
       const error = issue({ ...item, isActive: true });
