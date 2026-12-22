@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useRef, useEffect, useState, type FormEvent } from "react";
 
 import { CONTACT_EMAIL, getWhatsappLink } from "@/lib/contact";
 import { clearCart, readCart, removeFromCart, type CartItem } from "@/lib/cart";
@@ -68,35 +68,59 @@ export function InquiryForm({ labels }: InquiryFormProps) {
       .filter(([, v]) => v.trim())
       .map(([k, v]) => labels[k as keyof FormState] + " — " + v),
   ].join("\n");
+  const attempt = useRef({ data: "", id: "" });
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
     setMessage("");
 
+    const data = JSON.stringify({ ...form, selectedProducts: products });
+    if (attempt.current.data !== data)
+      attempt.current = { data, id: crypto.randomUUID() };
     const response = await fetch("/api/inquiry", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        "x-inquiry-id": attempt.current.id,
       },
-      body: JSON.stringify({
-        ...form,
-        selectedProducts: products,
-      }),
+      body: data,
     }).catch(() => null);
-
+    const result = await response?.json().catch(() => null);
     setLoading(false);
-
     if (
       response?.ok &&
-      (await response.json().catch(() => null))?.status === "forwarded"
+      (result?.status === "forwarded" ||
+        (result?.status === "stored" && result.receipt))
     ) {
+      attempt.current = { data: "", id: "" };
       setForm(initialState);
       clearCart();
       setCartItems([]);
-      setMessage(labels.success);
+      setMessage(
+        (result.status === "stored"
+          ? zh
+            ? "询盘已保存至工厂后台。"
+            : "Inquiry saved in the supplier inbox."
+          : labels.success) +
+          (result.receipt
+            ? (zh ? " 询盘编号 " : " Reference ") + result.receipt.slice(0, 8)
+            : ""),
+      );
       return;
     }
 
+    if (response?.status === 400 || response?.status === 413) {
+      setMessage(
+        response.status === 413
+          ? zh
+            ? "内容过长，请分批提交。"
+            : "Please submit fewer items at once."
+          : zh
+            ? "请检查公司、联系方式、品类和数量，不能仅填空格。"
+            : "Check company, contact, category and quantity.",
+      );
+      return;
+    }
     setMessage(
       zh
         ? "询盘未确认送达，资料已保留。请重试或使用邮件、WhatsApp 联系。"
@@ -208,8 +232,8 @@ export function InquiryForm({ labels }: InquiryFormProps) {
 
       <label className="block text-sm font-medium text-ink">
         {labels.targetPrice}
+        {zh ? "（选填）" : " (optional)"}
         <input
-          required
           value={form.targetPrice}
           onChange={(event) =>
             setForm({ ...form, targetPrice: event.target.value })
@@ -249,7 +273,11 @@ export function InquiryForm({ labels }: InquiryFormProps) {
           WhatsApp ↗
         </a>
       </div>
-      {message ? <p className="text-sm text-primary">{message}</p> : null}
+      {message ? (
+        <p role="status" className="text-sm text-primary">
+          {message}
+        </p>
+      ) : null}
     </form>
   );
 }

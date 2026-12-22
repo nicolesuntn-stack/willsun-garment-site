@@ -422,6 +422,7 @@ export function AdminPanel({ locale }: AdminPanelProps) {
         </form>
       ) : (
         <>
+          <Inbox password={password}/>
           <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="text-lg font-semibold text-ink">{t.current}</h2>
             {message && <p role="status" className="my-3 rounded-lg bg-amber-50 p-3 font-medium text-ink">{message}</p>}
@@ -711,4 +712,30 @@ export function AdminPanel({ locale }: AdminPanelProps) {
       )}
     </div>
   );
+}
+
+
+type Entry={id:string;created:string;companyName:string;managerContact:string;category:string;quantity:string;targetPrice?:string;selectedProducts?:{name:string;sku?:string;slug:string}[]};
+function Inbox({password}:{password:string}){
+  const [rows,setRows]=useState<Entry[]>([]);
+  const [notice,setNotice]=useState("");
+  async function refresh(){
+    setNotice("读取中…");
+    try{
+      const res=await fetch("/api/admin/inquiries",{cache:"no-store",headers:{"x-admin-password":password}});
+      if(!res.ok)throw Error();
+      const data:Entry[]=await res.json();setRows(data);setNotice(data.length?"":"暂无询盘");
+    }catch{setNotice("读取失败，请检查登录状态和预览库绑定")}
+  }
+  return <details className="my-4 rounded-xl border p-4" onToggle={e=>{if(e.currentTarget.open)void refresh()}}>
+    <summary className="cursor-pointer font-semibold">采购询盘 · 最近 50 条</summary>
+    <button type="button" className="my-3 text-primary underline" onClick={refresh}>刷新询盘</button>
+    <span role="status">{notice}</span>
+    {rows.map(r=><article key={r.id} className="border-t py-4 text-sm [overflow-wrap:anywhere]">
+      <p>{r.created} UTC · 编号 {r.id.slice(0,8)}</p>
+      <strong>{r.companyName} · {r.managerContact}</strong>
+      <p>品类 {r.category} · 数量 {r.quantity} · 目标价 {r.targetPrice||"未填"}</p>
+      {r.selectedProducts?.map((item,i)=><p key={i}>{item.sku||item.slug} · {item.name}</p>)}
+    </article>)}
+  </details>
 }
