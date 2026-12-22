@@ -5,6 +5,7 @@ import { useState } from "react";
 import { addToCart } from "@/lib/cart";
 
 type AddToCartButtonProps = {
+  prominent?: boolean;
   compact?: boolean;
   item: {
     sku?: string;
@@ -18,6 +19,7 @@ type AddToCartButtonProps = {
 };
 
 export function AddToCartButton({
+  prominent,
   compact,
   item,
   addLabel,
@@ -41,7 +43,7 @@ export function AddToCartButton({
         onClick={onAdd}
         aria-label={addLabel}
         title={addLabel}
-        className="min-h-11 min-w-11 rounded-full border border-ink px-2 py-2 text-xs font-semibold text-ink hover:bg-ink hover:text-white"
+        className={prominent ? "min-h-14 rounded-lg border border-primary bg-white px-2 py-2 text-sm font-semibold text-primary hover:border-ink sm:text-base" : "min-h-11 min-w-11 rounded-full border border-ink px-2 py-2 text-xs font-semibold text-ink hover:bg-ink hover:text-white"}
       >
         {compact && (
           <svg

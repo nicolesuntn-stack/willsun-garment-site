@@ -6,6 +6,8 @@ import { CONTACT_EMAIL, getWhatsappLink } from "@/lib/contact";
 import { clearCart, readCart, removeFromCart, type CartItem } from "@/lib/cart";
 
 type InquiryFormProps = {
+  single?: CartItem;
+  locale?: string;
   labels: {
     companyName: string;
     managerContact: string;
@@ -37,30 +39,31 @@ const initialState: FormState = {
   targetPrice: "",
 };
 
-export function InquiryForm({ labels }: InquiryFormProps) {
-  const [form, setForm] = useState<FormState>(initialState);
+export function InquiryForm({ labels, single, locale }: InquiryFormProps) {
+  const [form, setForm] = useState<FormState>({...initialState,category:single ? (locale==="zh"?({outerwear:"外套",shirts:"衬衫",pants:"裤装"} as Record<string,string>)[single.category]||single.category:single.category):""});
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    setCartItems(readCart());
-  }, []);
+    if(!single)setCartItems(readCart());
+  }, [single]);
 
   const zh = labels.companyName === "公司名称";
-  const products = cartItems.map(({ slug, name, category, sku }) => ({
+  const selected=single?[single]:cartItems;
+  const products = selected.map(({ slug, name, category, sku }) => ({
     slug,
     name,
     category,
     sku: sku || slug,
     url:
-      window.location.origin +
+      (typeof window==="undefined"?process.env.NEXT_PUBLIC_SITE_URL || "":window.location.origin) +
       "/" +
       (zh ? "zh" : "en") +
       "/products/" +
       encodeURIComponent(slug),
   }));
-  const heading = zh ? "多款产品询价" : "Request for quotation";
+  const heading = zh ? (single?"产品询价":"多款产品询价") : "Request for quotation";
   const note = [
     heading,
     ...products.map((p) => p.name + " · " + p.sku + "\n" + p.url),
@@ -93,8 +96,8 @@ export function InquiryForm({ labels }: InquiryFormProps) {
         (result?.status === "stored" && result.receipt))
     ) {
       attempt.current = { data: "", id: "" };
-      setForm(initialState);
-      clearCart();
+      setForm({...initialState,category:single?form.category:""});
+      if(!single)clearCart();
       setCartItems([]);
       setMessage(
         (result.status === "stored"
@@ -147,7 +150,7 @@ export function InquiryForm({ labels }: InquiryFormProps) {
           <h3 className="text-sm font-semibold text-ink">
             {labels.selectedProducts}
           </h3>
-          {cartItems.length > 0 ? (
+          {!single && cartItems.length > 0 ? (
             <button
               type="button"
               onClick={onClearCart}
@@ -157,11 +160,11 @@ export function InquiryForm({ labels }: InquiryFormProps) {
             </button>
           ) : null}
         </div>
-        {cartItems.length === 0 ? (
+        {selected.length === 0 ? (
           <p className="mt-2 text-sm text-slate-500">{labels.emptyCart}</p>
         ) : (
           <ul className="mt-2 space-y-2 text-sm text-slate-700">
-            {cartItems.map((item) => (
+            {selected.map((item) => (
               <li
                 key={item.slug}
                 className="flex items-center justify-between gap-3 rounded bg-white px-3 py-2"
@@ -169,13 +172,13 @@ export function InquiryForm({ labels }: InquiryFormProps) {
                 <span>
                   {item.name} ({item.sku || item.slug})
                 </span>
-                <button
+                {!single && <button
                   type="button"
                   onClick={() => onRemove(item.slug)}
                   className="text-xs font-semibold text-primary underline"
                 >
                   {labels.removeItem}
-                </button>
+                </button>}
               </li>
             ))}
           </ul>

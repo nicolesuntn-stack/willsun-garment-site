@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { getProductBySlug } from "@/lib/products";
 import { InquiryForm } from "@/components/forms/InquiryForm";
 import { CONTACT_EMAIL, WHATSAPP_NUMBER, getWhatsappLink } from "@/lib/contact";
 import { getCopy } from "@/lib/copy";
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: ContactPageProps): Promise<Me
   });
 }
 
-export default async function ContactPage({ params }: ContactPageProps) {
+export default async function ContactPage({ params, searchParams }: ContactPageProps & {searchParams:Promise<{product?:string}>}) {
   const { locale } = await params;
 
   if (!isLocale(locale)) {
@@ -37,6 +38,11 @@ export default async function ContactPage({ params }: ContactPageProps) {
   }
 
   const copy = getCopy(locale);
+
+  const {product:slug}=await searchParams;
+  const product=slug ? await getProductBySlug(locale,slug) : undefined;
+  if(slug && !product) notFound();
+  const single=product ? {slug:product.slug,name:product.name,category:product.category,sku:product.catalog?.sku} : undefined;
 
   return (
     <div className="mx-auto max-w-4xl px-4 pb-10 pt-12 sm:px-6 lg:px-8">
@@ -59,16 +65,16 @@ export default async function ContactPage({ params }: ContactPageProps) {
         </div>
       </section>
 
-      <section className="mt-8">
+      <section id="quote-form" className="mt-8 scroll-mt-24">
         <h2 className="mb-4 text-xl font-semibold text-ink">{copy.contact.formTitle}</h2>
-        <InquiryForm
+        <InquiryForm key={single?.slug ?? "cart-view"} single={single} locale={locale}
           labels={{
             companyName: locale === "zh" ? "公司名称" : "Company Name",
             managerContact: locale === "zh" ? "采购经理联系方式" : "Purchasing Manager Contact",
             category: locale === "zh" ? "采购品类" : "Product Category",
             quantity: locale === "zh" ? "预计数量" : "Estimated Quantity",
             targetPrice: locale === "zh" ? "目标价格" : "Target Price",
-            selectedProducts: locale === "zh" ? "采购车已选款式" : "Selected Products",
+            selectedProducts: single ? (locale==="zh"?"当前询价款式":"Selected style") : locale === "zh" ? "采购车已选款式" : "Selected Products",
             emptyCart:
               locale === "zh"
                 ? "采购车为空，请先在产品中心添加款式。"
@@ -83,3 +89,4 @@ export default async function ContactPage({ params }: ContactPageProps) {
     </div>
   );
 }
+

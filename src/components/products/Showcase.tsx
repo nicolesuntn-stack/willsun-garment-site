@@ -1,4 +1,5 @@
 "use client";
+import { AddToCartButton } from "../shared/AddToCartButton";
 
 import { useState } from "react";
 import type { ProductItem } from "@/lib/products";
@@ -139,12 +140,20 @@ export function Showcase({
             {p.name}
           </h1>
           <p>{p.summary}</p>
-          <a
-            className="block rounded-lg bg-[#c94d08] px-5 py-4 text-center text-base font-semibold text-white hover:brightness-110"
-            href={"#inquiry"}
-          >
-            {quote} ↗
-          </a>
+          <div className="grid grid-cols-2 items-start gap-3">
+            <a
+              className="flex min-h-14 items-center justify-center rounded-lg bg-[#c94d08] px-2 py-2 text-center text-sm font-semibold text-white hover:brightness-110 sm:text-base"
+              href={`/${l}/contact?product=${encodeURIComponent(p.slug)}#quote-form`}
+            >
+              {quote} ↗
+            </a>
+            <AddToCartButton prominent
+              item={{slug:p.slug,name:p.name,category:p.category,sku:c.sku}}
+              addLabel={zh?"加入采购车":"Add to Inquiry List"}
+              addedLabel={zh?"已加入采购车":"Added to list"}
+              existsLabel={zh?"采购车中已存在":"Already on list"}
+            />
+          </div>
           {rows(basic)}
           {(ordering.length > 0 || service) && (
             <section className="rounded-xl bg-soft p-4">
