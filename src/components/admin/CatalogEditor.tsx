@@ -12,14 +12,19 @@ async function upload(file: File, password: string) {
     throw Error(file.name + " 格式或大小不支持");
   const bitmap = await createImageBitmap(file);
   const canvas = document.createElement("canvas");
-  const k = Math.min(1, 2500 / Math.max(bitmap.width, bitmap.height));
+  const k = Math.min(1, 1920 / Math.max(bitmap.width, bitmap.height));
   canvas.width = Math.round(bitmap.width * k);
   canvas.height = Math.round(bitmap.height * k);
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  const blob = await new Promise<Blob | null>((done) =>
-    canvas.toBlob(done, "image/webp", 0.92),
-  );
+  let blob: Blob | null = null;
+  for (const quality of [0.88, 0.8, 0.7, 0.58, 0.45]) {
+    blob = await new Promise<Blob | null>((done) =>
+      canvas.toBlob(done, "image/webp", quality),
+    );
+    if (blob && blob.size <= 900000) break;
+  }
+  if (blob && blob.size > 900000) throw Error("压缩后仍过大，请缩小原图");
   if (!blob || blob.type !== "image/webp")
     throw Error("浏览器暂不支持 WebP 转换");
   const res = await fetch("/api/admin/upload", {
@@ -46,29 +51,52 @@ export function CatalogEditor({ record, password, change, busy }: Props) {
     if (from < 0 || from >= urls.length || to < 0 || to >= urls.length) return;
     const next = urls.slice();
     next.splice(to, 0, ...next.splice(from, 1));
-    change(c, next);
+    change(
+      {
+        ...c,
+        alt: Object.fromEntries(
+          urls.map((u, i) => [u, c.alt[u] ?? c.captions[i] ?? ""]),
+        ),
+      },
+      next,
+    );
   }
   async function add(files: File[]) {
     if (!files.length) return;
     busy(true);
     const next = urls.filter((x) => !x.includes("product-placeholder")),
       alt = { ...c.alt };
+    const failed: string[] = [];
+    let added = 0;
     try {
       for (const file of files.sort((a, b) =>
         a.name.localeCompare(b.name, "en", { numeric: true }),
       )) {
-        say("上传中 " + file.name);
-        const url = await upload(file, password);
-        const id =
-          Number(file.name.match(/^(\d+)[-_. ]/)?.[1]) || next.length + 1;
-        alt[url] = c.captions[id - 1] || "";
-        next.push(url);
+        try {
+          say("上传中 " + file.name);
+          const url = await upload(file, password);
+          const id =
+            Number(file.name.match(/^(\d+)[-_. ]/)?.[1]) || next.length + 1;
+          if (next.includes(url)) continue;
+          alt[url] = c.captions[id - 1] || "";
+          next.push(url);
+          added++;
+        } catch (e) {
+          failed.push(file.name + " " + String(e));
+        }
       }
-      say("已上传 " + files.length + " 张，请核对顺序并保存产品");
+      say(
+        "新增 " +
+          added +
+          " 张，重复 " +
+          (files.length - added - failed.length) +
+          " 张。请核对后保存。" +
+          failed.join(" / "),
+      );
     } catch (e) {
       say(String(e));
     } finally {
-      change({ ...c, alt }, next);
+      if (added) change({ ...c, alt }, next);
       busy(false);
     }
   }
@@ -104,7 +132,9 @@ export function CatalogEditor({ record, password, change, busy }: Props) {
             void add(Array.from(e.dataTransfer.files));
         }}
       >
-        图片链接可直接粘贴至下方图片URL，无需 R2。批量上传图片需绑定 R2 · JPG / PNG / WebP · 首张为主图 · 按 01–10 编号匹配英文 ALT
+        选择或拖入图片，可多次追加 · JPG / PNG / WebP · 单张 ≤20 MB · 自动压缩 ·
+        首张为主图 · 按文件名开头的数字匹配
+        ALT。也可粘贴图片链接。移除只解除关联。
         <input
           type="file"
           multiple
@@ -157,7 +187,14 @@ export function CatalogEditor({ record, password, change, busy }: Props) {
               type="button"
               onClick={() =>
                 change(
-                  c,
+                  {
+                    ...c,
+                    alt: Object.fromEntries(
+                      urls
+                        .map((u, j) => [u, c.alt[u] ?? c.captions[j] ?? ""])
+                        .filter(([url]) => url !== u),
+                    ),
+                  },
                   urls.filter((_, j) => j !== i),
                 )
               }

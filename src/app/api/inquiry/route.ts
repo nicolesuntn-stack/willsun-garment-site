@@ -7,6 +7,8 @@ type InquiryPayload = {
   quantity: string;
   targetPrice: string;
   selectedProducts?: Array<{
+    sku?: string;
+    url?: string;
     slug: string;
     name: string;
     category: string;
@@ -25,30 +27,32 @@ export async function POST(request: Request) {
     !body.quantity ||
     !body.targetPrice
   ) {
-    return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Missing required fields" },
+      { status: 400 },
+    );
   }
 
   const webhookUrl = process.env.INQUIRY_WEBHOOK_URL;
   if (!webhookUrl) {
-    return NextResponse.json({
-      ok: true,
-      status: "accepted_without_delivery",
-      message: "Set INQUIRY_WEBHOOK_URL to forward inquiries from edge runtime."
-    });
+    return NextResponse.json(
+      { ok: false, error: "Delivery unavailable" },
+      { status: 503 },
+    );
   }
-
   const response = await fetch(webhookUrl, {
     method: "POST",
     headers: {
-      "Content-Type": "application/json"
+      "Content-Type": "application/json",
     },
-    body: JSON.stringify(body)
-  });
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(12000),
+  }).catch(() => null);
 
-  if (!response.ok) {
+  if (!response?.ok) {
     return NextResponse.json(
       { ok: false, error: "Failed to forward inquiry payload to webhook." },
-      { status: 502 }
+      { status: 502 },
     );
   }
 

@@ -1,13 +1,12 @@
 import { Showcase } from "@/components/products/Showcase";
 import { getAllProducts } from "@/lib/products";
-import { CONTACT_EMAIL } from "@/lib/contact";
+import { CONTACT_EMAIL, getWhatsappLink } from "@/lib/contact";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { AddToCartButton } from "@/components/shared/AddToCartButton";
-import { CTAButtons } from "@/components/shared/CTAButtons";
-import { getCopy } from "@/lib/copy";
+
 import { isLocale } from "@/lib/i18n";
 import { getProductBySlug } from "@/lib/products";
 import { buildPageMetadata } from "@/lib/seo";
@@ -55,10 +54,18 @@ export default async function ProductDetailPage({
     notFound();
   }
 
+  const productUrl =
+    (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "") +
+    "/" +
+    locale +
+    "/products/" +
+    slug;
+  const summary = [product.name, product.catalog?.sku || slug, productUrl].join(
+    "\n",
+  );
   const related = (await getAllProducts(locale))
     .filter((p) => p.slug !== slug && p.category === product.category)
     .slice(0, 3);
-  const copy = getCopy(locale);
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-10 pt-12 sm:px-6 lg:px-8">
@@ -71,7 +78,10 @@ export default async function ProductDetailPage({
 
       <div className="mt-6 space-y-6">
         <Showcase product={product} locale={locale} />
-        <aside id="inquiry" className="rounded-2xl border border-slate-200 bg-white p-6">
+        <aside
+          id="inquiry"
+          className="rounded-2xl border border-slate-200 bg-white p-6"
+        >
           <h2 className="text-xl font-semibold text-ink">
             {locale === "zh" ? "询价此产品" : "Inquire About This Product"}
           </h2>
@@ -88,7 +98,7 @@ export default async function ProductDetailPage({
               ).map((label) => (
                 <a
                   key={label}
-                  className="rounded-full bg-primary px-4 py-2 text-white"
+                  className="rounded-full bg-[#c94d08] px-4 py-2 text-white"
                   href={
                     "mailto:" +
                     CONTACT_EMAIL +
@@ -99,29 +109,42 @@ export default async function ProductDetailPage({
                         (product.catalog?.sku || slug) +
                         " " +
                         product.name,
-                    )
+                    ) +
+                    "&body=" +
+                    encodeURIComponent(summary)
                   }
                 >
                   {label}
                 </a>
               ))}
             </div>
-            <CTAButtons
-              whatsappLabel={copy.common.cta.whatsapp}
-              emailLabel={copy.common.cta.email}
-            />
+            <a
+              className="inline-block rounded-full border border-primary px-4 py-2 text-primary"
+              target="_blank"
+              rel="noreferrer"
+              href={getWhatsappLink(
+                (locale === "zh"
+                  ? "请提供以下款式的报价："
+                  : "Please quote this style:") +
+                  "\n" +
+                  summary,
+              )}
+            >
+              WhatsApp ↗
+            </a>
           </div>
           <div className="mt-4">
             <AddToCartButton
               item={{
                 slug: product.slug,
+                sku: product.catalog?.sku,
                 name: product.name,
                 category: product.category,
               }}
-              addLabel={locale === "zh" ? "加入购物车" : "Add to Cart"}
-              addedLabel={locale === "zh" ? "已加入采购车" : "Added to cart"}
+              addLabel={locale === "zh" ? "加入采购车" : "Add to Inquiry List"}
+              addedLabel={locale === "zh" ? "已加入采购车" : "Added to list"}
               existsLabel={
-                locale === "zh" ? "采购车中已存在" : "Already in cart"
+                locale === "zh" ? "采购车中已存在" : "Already on list"
               }
             />
           </div>

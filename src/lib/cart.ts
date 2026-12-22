@@ -3,6 +3,7 @@ export const CART_UPDATED_EVENT = "willsun-cart-updated";
 
 export type CartItem = {
   slug: string;
+  sku?: string;
   name: string;
   category: string;
 };
@@ -28,7 +29,7 @@ export function readCart(): CartItem[] {
         item &&
         typeof item.slug === "string" &&
         typeof item.name === "string" &&
-        typeof item.category === "string"
+        typeof item.category === "string",
     );
   } catch {
     return [];
@@ -44,7 +45,10 @@ export function writeCart(items: CartItem[]): void {
   window.dispatchEvent(new CustomEvent(CART_UPDATED_EVENT));
 }
 
-export function addToCart(item: CartItem): { items: CartItem[]; added: boolean } {
+export function addToCart(item: CartItem): {
+  items: CartItem[];
+  added: boolean;
+} {
   const existing = readCart();
   const found = existing.some((entry) => entry.slug === item.slug);
   if (found) {

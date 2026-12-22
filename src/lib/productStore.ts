@@ -55,7 +55,7 @@ type D1Result<T> = {
 
 type D1Prepared = {
   all: <T>() => Promise<D1Result<T>>;
-  bind: (...values: Array<string | number>) => {
+  bind: (...values: Array<string | number | ArrayBuffer>) => {
     all: <T>() => Promise<D1Result<T>>;
     run: () => Promise<unknown>;
     first: <T>() => Promise<T | null>;

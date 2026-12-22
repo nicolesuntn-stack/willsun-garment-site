@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 
+import { CONTACT_EMAIL, getWhatsappLink } from "@/lib/contact";
 import { clearCart, readCart, removeFromCart, type CartItem } from "@/lib/cart";
 
 type InquiryFormProps = {
@@ -33,7 +34,7 @@ const initialState: FormState = {
   managerContact: "",
   category: "",
   quantity: "",
-  targetPrice: ""
+  targetPrice: "",
 };
 
 export function InquiryForm({ labels }: InquiryFormProps) {
@@ -46,6 +47,27 @@ export function InquiryForm({ labels }: InquiryFormProps) {
     setCartItems(readCart());
   }, []);
 
+  const zh = labels.companyName === "公司名称";
+  const products = cartItems.map(({ slug, name, category, sku }) => ({
+    slug,
+    name,
+    category,
+    sku: sku || slug,
+    url:
+      window.location.origin +
+      "/" +
+      (zh ? "zh" : "en") +
+      "/products/" +
+      encodeURIComponent(slug),
+  }));
+  const heading = zh ? "多款产品询价" : "Request for quotation";
+  const note = [
+    heading,
+    ...products.map((p) => p.name + " · " + p.sku + "\n" + p.url),
+    ...Object.entries(form)
+      .filter(([, v]) => v.trim())
+      .map(([k, v]) => labels[k as keyof FormState] + " — " + v),
+  ].join("\n");
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
@@ -54,21 +76,20 @@ export function InquiryForm({ labels }: InquiryFormProps) {
     const response = await fetch("/api/inquiry", {
       method: "POST",
       headers: {
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
       },
       body: JSON.stringify({
         ...form,
-        selectedProducts: cartItems.map((item) => ({
-          slug: item.slug,
-          name: item.name,
-          category: item.category
-        }))
-      })
-    });
+        selectedProducts: products,
+      }),
+    }).catch(() => null);
 
     setLoading(false);
 
-    if (response.ok) {
+    if (
+      response?.ok &&
+      (await response.json().catch(() => null))?.status === "forwarded"
+    ) {
       setForm(initialState);
       clearCart();
       setCartItems([]);
@@ -76,7 +97,11 @@ export function InquiryForm({ labels }: InquiryFormProps) {
       return;
     }
 
-    setMessage("Failed to submit. Please try again.");
+    setMessage(
+      zh
+        ? "询盘未确认送达，资料已保留。请重试或使用邮件、WhatsApp 联系。"
+        : "Delivery unconfirmed. Your entries are retained. Retry or use email or WhatsApp.",
+    );
   }
 
   function onRemove(slug: string) {
@@ -89,10 +114,15 @@ export function InquiryForm({ labels }: InquiryFormProps) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <form
+      onSubmit={onSubmit}
+      className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+    >
       <section className="rounded-lg border border-slate-200 bg-slate-50 p-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-ink">{labels.selectedProducts}</h3>
+          <h3 className="text-sm font-semibold text-ink">
+            {labels.selectedProducts}
+          </h3>
           {cartItems.length > 0 ? (
             <button
               type="button"
@@ -108,9 +138,12 @@ export function InquiryForm({ labels }: InquiryFormProps) {
         ) : (
           <ul className="mt-2 space-y-2 text-sm text-slate-700">
             {cartItems.map((item) => (
-              <li key={item.slug} className="flex items-center justify-between gap-3 rounded bg-white px-3 py-2">
+              <li
+                key={item.slug}
+                className="flex items-center justify-between gap-3 rounded bg-white px-3 py-2"
+              >
                 <span>
-                  {item.name} ({item.slug})
+                  {item.name} ({item.sku || item.slug})
                 </span>
                 <button
                   type="button"
@@ -130,7 +163,9 @@ export function InquiryForm({ labels }: InquiryFormProps) {
         <input
           required
           value={form.companyName}
-          onChange={(event) => setForm({ ...form, companyName: event.target.value })}
+          onChange={(event) =>
+            setForm({ ...form, companyName: event.target.value })
+          }
           className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
         />
       </label>
@@ -140,7 +175,9 @@ export function InquiryForm({ labels }: InquiryFormProps) {
         <input
           required
           value={form.managerContact}
-          onChange={(event) => setForm({ ...form, managerContact: event.target.value })}
+          onChange={(event) =>
+            setForm({ ...form, managerContact: event.target.value })
+          }
           className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
         />
       </label>
@@ -150,7 +187,9 @@ export function InquiryForm({ labels }: InquiryFormProps) {
         <input
           required
           value={form.category}
-          onChange={(event) => setForm({ ...form, category: event.target.value })}
+          onChange={(event) =>
+            setForm({ ...form, category: event.target.value })
+          }
           className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
         />
       </label>
@@ -160,7 +199,9 @@ export function InquiryForm({ labels }: InquiryFormProps) {
         <input
           required
           value={form.quantity}
-          onChange={(event) => setForm({ ...form, quantity: event.target.value })}
+          onChange={(event) =>
+            setForm({ ...form, quantity: event.target.value })
+          }
           className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
         />
       </label>
@@ -170,7 +211,9 @@ export function InquiryForm({ labels }: InquiryFormProps) {
         <input
           required
           value={form.targetPrice}
-          onChange={(event) => setForm({ ...form, targetPrice: event.target.value })}
+          onChange={(event) =>
+            setForm({ ...form, targetPrice: event.target.value })
+          }
           className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
         />
       </label>
@@ -183,6 +226,29 @@ export function InquiryForm({ labels }: InquiryFormProps) {
         {loading ? "Submitting..." : labels.submit}
       </button>
 
+      <div className="flex flex-wrap gap-3 text-sm font-semibold">
+        <a
+          className="rounded-full bg-[#c94d08] px-4 py-3 text-white"
+          href={
+            "mailto:" +
+            CONTACT_EMAIL +
+            "?subject=" +
+            encodeURIComponent(heading) +
+            "&body=" +
+            encodeURIComponent(note)
+          }
+        >
+          {zh ? "邮件询价" : "Email inquiry"}
+        </a>
+        <a
+          className="rounded-full border border-primary px-4 py-3 text-primary"
+          target="_blank"
+          rel="noreferrer"
+          href={getWhatsappLink(note)}
+        >
+          WhatsApp ↗
+        </a>
+      </div>
       {message ? <p className="text-sm text-primary">{message}</p> : null}
     </form>
   );

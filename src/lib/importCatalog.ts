@@ -42,7 +42,10 @@ export async function readCatalog(file: File): Promise<ProductRecord[]> {
           const col = c.getAttribute("r")?.match(/^([A-Z]{1,3})\d+$/)?.[1];
           if (!col) continue;
           const v = c.textContent || "";
-          const index = Array.from(col).reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
+          const index = Array.from(col).reduce(
+            (n, ch) => n * 26 + ch.charCodeAt(0) - 64,
+            0,
+          );
           if (index > 16384) throw Error("Excel 列号无效");
           a[index - 1] = (
             c.getAttribute("t") === "s" ? strings[Number(v)] || "" : v
@@ -65,7 +68,9 @@ export async function readCatalog(file: File): Promise<ProductRecord[]> {
     return batch
       .filter((r) => r.some(Boolean))
       .map((r) => {
-        const v: Record<string,string> = Object.fromEntries(headers.flatMap((k, i) => k ? [[k, r[i] || ""]] : []));
+        const v: Record<string, string> = Object.fromEntries(
+          headers.flatMap((k, i) => (k ? [[k, r[i] || ""]] : [])),
+        );
         const lang = (l: string) =>
           Object.fromEntries(
             Object.keys(empty).map((k) => [k, v[l + "_" + k] || ""]),
@@ -92,11 +97,17 @@ export async function readCatalog(file: File): Promise<ProductRecord[]> {
             zhFeatures: v.zhFeatures || "",
             enService: v.enService || "",
             zhService: v.zhService || "",
-            specs: String(v.specs || "").split("\n").filter(Boolean).map(line => {
-              const cells = line.split("|").map(x => x.trim());
-              if (cells.length !== 4) throw Error(v.sku + " 参数格式应为 中文名|中文值|英文名|英文值");
-              return cells;
-            }),
+            specs: String(v.specs || "")
+              .split("\n")
+              .filter(Boolean)
+              .map((line) => {
+                const cells = line.split("|").map((x) => x.trim());
+                if (cells.length !== 4)
+                  throw Error(
+                    v.sku + " 参数格式应为 中文名|中文值|英文名|英文值",
+                  );
+                return cells;
+              }),
             sub: v.sub || "",
             enTitle: v.enTitle || "",
             enMeta: v.enMeta || "",
@@ -131,21 +142,31 @@ export async function readCatalog(file: File): Promise<ProductRecord[]> {
   // Use dedicated public columns only. Old workbooks contain internal notes.
   const chinese = rows("中文上架文案");
   const publicColumn = (sheet: string[][], i: number) =>
-    sheet.slice(0, 2).some(r => /^(中文内容|中文文案|中文值|ZH)$/i.test(r[i] || ""));
+    sheet
+      .slice(0, 2)
+      .some((r) => /^(中文内容|中文文案|中文值|ZH)$/i.test(r[i] || ""));
   const services = rows("定制与询盘");
-  const cn = (key: string) => chinese.find(r => r[1] === key)?.[2] ||
-    (publicColumn(copy, 3) && copy.find(r => r[1] === key)?.[3]) || "";
-  const paramCN = (key: string) => params.find(r => r[0] === key)?.[4] || "";
-  const seoCN = (key: string) => cn(key) || (publicColumn(seo, 3) && seo.find(r => r[0] === key)?.[3]) || "";
+  const cn = (key: string) =>
+    chinese.find((r) => r[1] === key)?.[2] ||
+    (publicColumn(copy, 3) && copy.find((r) => r[1] === key)?.[3]) ||
+    "";
+  const paramCN = (key: string) => params.find((r) => r[0] === key)?.[4] || "";
+  const seoCN = (key: string) =>
+    cn(key) ||
+    (publicColumn(seo, 3) && seo.find((r) => r[0] === key)?.[3]) ||
+    "";
   const captions: string[] = [];
   const links: string[] = [];
   for (const [n, , , alt, url] of rows("图片ALT").slice(2))
-    if (+n > 0 && +n <= 100 && Number.isInteger(+n)) {
+    if (+n > 0 && Number.isSafeInteger(+n) && +n <= 1048576) {
       captions[+n - 1] = alt || "";
       if (url && /^(https?:\/\/|\/)/i.test(url)) links[+n - 1] = url;
     }
   const images = links.filter(Boolean);
-  const alt: Record<string,string> = Object.fromEntries(links.flatMap((url,i) => url ? [[url,captions[i]]] : []));
+  for (let i = 0; i < captions.length; i++) captions[i] ??= "";
+  const alt: Record<string, string> = Object.fromEntries(
+    links.flatMap((url, i) => (url ? [[url, captions[i]]] : [])),
+  );
   return [
     {
       slug: meta("URL Slug"),
@@ -155,9 +176,12 @@ export async function readCatalog(file: File): Promise<ProductRecord[]> {
       images,
       videos: [],
       zh: {
-        name: cn("Product Name"), summary: cn("Short Description"),
-        overview: cn("Product Description"), colors: paramCN("颜色"),
-        sizes: paramCN("尺码"), fabric: paramCN("面料成分"),
+        name: cn("Product Name"),
+        summary: cn("Short Description"),
+        overview: cn("Product Description"),
+        colors: paramCN("颜色"),
+        sizes: paramCN("尺码"),
+        fabric: paramCN("面料成分"),
       },
       en: {
         name: get("Product Name"),
@@ -174,10 +198,16 @@ export async function readCatalog(file: File): Promise<ProductRecord[]> {
         enFeatures: get("Key Features"),
         enTitle: meta("SEO Title"),
         enMeta: meta("Meta Description"),
-        captions, alt,
+        captions,
+        alt,
         zhFeatures: cn("Key Features"),
-        zhService: cn("OEM / ODM") || (publicColumn(services, 3) && services.find(r => r[1] === "OEM / ODM")?.[3]) || "",
-        zhTitle: seoCN("SEO Title"), zhMeta: seoCN("Meta Description"),
+        zhService:
+          cn("OEM / ODM") ||
+          (publicColumn(services, 3) &&
+            services.find((r) => r[1] === "OEM / ODM")?.[3]) ||
+          "",
+        zhTitle: seoCN("SEO Title"),
+        zhMeta: seoCN("Meta Description"),
         enService:
           rows("定制与询盘").find((r) => r[1] === "OEM / ODM")?.[2] || "",
         specs: params
@@ -187,7 +217,12 @@ export async function readCatalog(file: File): Promise<ProductRecord[]> {
               !["款号", "颜色", "尺码", "面料成分"].includes(k) &&
               (!n?.includes("待确认") || ["打样时间", "大货交期"].includes(k)),
           )
-          .map(([k, label, v, , z]) => [k || "", z || "", label || "", v || ""]),
+          .map(([k, label, v, , z]) => [
+            k || "",
+            z || "",
+            label || "",
+            v || "",
+          ]),
       },
     },
   ];
