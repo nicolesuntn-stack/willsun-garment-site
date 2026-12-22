@@ -49,13 +49,14 @@ export function Showcase({
   const tiles = [
     [/collar|throat tab|领型|领袢/i, "领部", "Collar"],
     [/cuff|袖袢|袖口/i, "袖口", "Cuff"],
-    [/pocket|口袋|外袋|内袋/i, "口袋", "Pocket"],
     [/lining|里布/i, "里布", "Lining"],
+    [/pocket|口袋|外袋|内袋/i, "口袋", "Pocket"],
     [/storm flap|back vent|挡风片|后衩/i, "后背", "Back"],
   ] as const;
   const used = new Set<string>();
   const gallery = tiles.flatMap(([pattern, cn, en]) => {
     const url = photos.find((u, i) => i > 0 && !used.has(u) &&
+      !/\b(model|walking|street|wearing|side view|front view)\b|街拍|模特/i.test(c.alt[u] || c.captions[i] || "") &&
       pattern.test(c.alt[u] || c.captions[i] || ""));
     if (!url) return [];
     used.add(url);
