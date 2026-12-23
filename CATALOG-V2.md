@@ -1,3 +1,11 @@
+# Willsun V2.2 正式部署
+
+前台与后台生产分支均使用 release/willsun-v22，DB 绑定同一个正式 D1，不能共用预览库。两端设置 CATALOG_D1_ENABLED=1，无需 R2。前台 NEXT_PUBLIC_SITE_URL 设置为 https://willsun-garment-site.pages.dev 。
+
+正式产品表没有记录时，前台展示原有六款。保存首条记录（包括草稿）后仅展示正式库已上架款式。发布前准备好第一款资料，避免仅有草稿时列表为空。
+
+验收时核对生产域名的产品详情、采购车和单款报价表单。表单保存回执与邮件通知分别验证。
+
 # Willsun · V2 预览操作
 
 仅在隔离的 Cloudflare Pages 预览环境测试。确认前台和后台预览项目绑定相同的测试 D1（DB）和专用测试 R2（MEDIA），与生产环境分离。预览域名须匹配 ADMIN_HOST。配置预览专用 ADMIN_PASSWORD 和 NEXT_PUBLIC_SITE_URL，保留现有翻译配置。依赖 next-on-pages 1.x 的请求上下文，切换适配器时同步更新 src/lib/bindings.ts。
