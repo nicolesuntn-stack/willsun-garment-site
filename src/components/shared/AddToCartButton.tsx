@@ -28,8 +28,11 @@ export function AddToCartButton({
 }: AddToCartButtonProps) {
   const [status, setStatus] = useState<"idle" | "added" | "exists">("idle");
 
+  const [hovered, setHovered] = useState(false);
+
   function onAdd() {
     const result = addToCart(item);
+    if (prominent) setHovered(false);
     setStatus(result.added ? "added" : "exists");
   }
 
@@ -41,9 +44,11 @@ export function AddToCartButton({
       <button
         type="button"
         onClick={onAdd}
+        onPointerEnter={prominent ? (event) => setHovered(event.pointerType === "mouse") : undefined}
+        onPointerLeave={prominent ? () => setHovered(false) : undefined}
         aria-label={addLabel}
         title={addLabel}
-        className={prominent ? "min-h-14 rounded-lg border border-primary bg-white px-2 py-2 text-sm font-semibold text-primary hover:border-ink sm:text-base" : "min-h-11 min-w-11 rounded-full border border-ink px-2 py-2 text-xs font-semibold text-ink hover:bg-ink hover:text-white"}
+        className={prominent ? `min-h-14 rounded-lg border px-2 py-2 text-sm font-semibold sm:text-base ${hovered ? "border-[#c94d08] bg-[#c94d08] text-white" : "border-primary bg-white text-primary"}` : "min-h-11 min-w-11 rounded-full border border-ink px-2 py-2 text-xs font-semibold text-ink hover:bg-ink hover:text-white"}
       >
         {compact && (
           <svg
