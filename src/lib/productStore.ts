@@ -149,6 +149,13 @@ export async function getProductRecords(options?: {
     : `SELECT * FROM products WHERE is_active = 1 ORDER BY rowid DESC`;
 
   const result = await db.prepare(query).all<ProductRow>();
+  // Keep the public catalog visible only until the first production record.
+  // Drafts and inactive rows must never cause the original styles to reappear.
+  if (!includeInactive && result.results.length === 0 &&
+      process.env.NEXT_PUBLIC_SITE_URL === "https://willsun-garment-site.pages.dev") {
+    const existing = await db.prepare("SELECT 1 FROM products LIMIT 1").all();
+    if (existing.results.length === 0) return memoryStore.filter(item => item.isActive);
+  }
   return result.results.map(toRecord);
 }
 
