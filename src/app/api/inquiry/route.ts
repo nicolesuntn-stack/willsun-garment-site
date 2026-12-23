@@ -1,4 +1,4 @@
-import { bindings } from "@/lib/bindings";
+import { bindings, catalogD1Enabled } from "@/lib/bindings";
 import { NextResponse } from "next/server";
 
 type InquiryPayload = {
@@ -54,8 +54,7 @@ export async function POST(request: Request) {
   let receipt = "";
   if (
     db &&
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ===
-      "https://dev-willsun-v2.willsun-garment-site.pages.dev"
+    catalogD1Enabled()
   ) {
     const key = request.headers.get("x-inquiry-id");
     const id = key && /^[a-f0-9-]{36}$/.test(key) ? key : crypto.randomUUID();

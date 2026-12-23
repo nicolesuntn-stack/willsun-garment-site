@@ -1,4 +1,4 @@
-import { bindings } from "@/lib/bindings";
+import { bindings, catalogD1Enabled } from "@/lib/bindings";
 export const runtime = "edge";
 export async function POST(req: Request) {
   if (
@@ -8,10 +8,7 @@ export async function POST(req: Request) {
     return new Response(null, { status: 401 });
   const db = bindings()?.DB;
   const bucket = bindings()?.MEDIA;
-  const preview =
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ===
-    "https://dev-willsun-v2.willsun-garment-site.pages.dev";
-  if (!bucket && (!db || !preview))
+  if (!bucket && (!db || !catalogD1Enabled()))
     return new Response("未配置图片存储，请使用图片链接", { status: 503 });
   const limit = bucket ? 5242880 : 900000;
   if (Number(req.headers.get("content-length")) > limit)
@@ -48,7 +45,7 @@ export async function POST(req: Request) {
         .run();
     }
   } catch {
-    return new Response("存储失败，请检查预览数据库容量和绑定", {
+    return new Response("存储失败，请检查数据库容量和绑定", {
       status: 503,
     });
   }

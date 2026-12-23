@@ -6,6 +6,7 @@ export function bindings() {
       symbol,
       {
         env?: {
+          CATALOG_D1_ENABLED?: string;
           DB?: import("./productStore").D1Database;
           MEDIA?: {
             put: (
@@ -19,4 +20,11 @@ export function bindings() {
       }
     >
   )[key]?.env;
+}
+
+/** Both Pages projects must point to the same D1 within each environment. */
+export function catalogD1Enabled() {
+  return bindings()?.CATALOG_D1_ENABLED === "1" ||
+    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ===
+      "https://dev-willsun-v2.willsun-garment-site.pages.dev";
 }

@@ -1,4 +1,4 @@
-import { bindings } from "@/lib/bindings";
+import { bindings, catalogD1Enabled } from "@/lib/bindings";
 export const runtime = "edge";
 export async function GET(request: Request) {
   const password = process.env.ADMIN_PASSWORD;
@@ -7,8 +7,7 @@ export async function GET(request: Request) {
   const db = bindings()?.DB;
   if (
     !db ||
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") !==
-      "https://dev-willsun-v2.willsun-garment-site.pages.dev"
+    !catalogD1Enabled()
   )
     return new Response(null, { status: 503 });
   const exists = await db

@@ -725,7 +725,7 @@ function Inbox({password}:{password:string}){
       const res=await fetch("/api/admin/inquiries",{cache:"no-store",headers:{"x-admin-password":password}});
       if(!res.ok)throw Error();
       const data:Entry[]=await res.json();setRows(data);setNotice(data.length?"":"暂无询盘");
-    }catch{setNotice("读取失败，请检查登录状态和预览库绑定")}
+    }catch{setNotice("读取失败，请检查登录状态和数据库绑定")}
   }
   return <details className="my-4 rounded-xl border p-4" onToggle={e=>{if(e.currentTarget.open)void refresh()}}>
     <summary className="cursor-pointer font-semibold">采购询盘 · 最近 50 条</summary>
